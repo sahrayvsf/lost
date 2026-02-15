@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Lost in the Mind — Sahraysvf</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Lato:wght@100;300&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #faf6f1;
+      overflow: hidden;
+      cursor: none;
+      font-family: 'Cormorant Garamond', serif;
+    }
+
+    #canvas-container {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100vw; height: 100vh;
+    }
+
+    /* Custom cursor */
+    #cursor {
+      position: fixed;
+      width: 6px; height: 6px;
+      border: 1px solid rgba(210, 60, 150, 0.7);
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      z-index: 9999;
+    }
+
+    /* Poem card — bottom center */
+    #poem {
+      position: fixed;
+      bottom: 44px;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      z-index: 100;
+      pointer-events: none;
+      animation: riseIn 2s ease 0.5s both;
+    }
+
+    @keyframes riseIn {
+      from { opacity: 0; transform: translateX(-50%) translateY(14px); }
+      to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+
+    #poem p {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(14px, 2vw, 18px);
+      font-weight: 300;
+      letter-spacing: 0.05em;
+      color: rgba(30, 18, 40, 0.55);
+      line-height: 1.9;
+    }
+
+    #poem .pink  { color: rgba(210, 55, 145, 0.9); font-style: italic; }
+    #poem .gold  { color: rgba(190, 140, 40, 0.85); font-style: italic; }
+
+    #poem .author {
+      display: block;
+      margin-top: 12px;
+      font-style: italic;
+      font-size: clamp(10px, 1.2vw, 12px);
+      letter-spacing: 0.25em;
+      color: rgba(210, 55, 145, 0.3);
+    }
+
+    /* Hint */
+    #hint {
+      position: fixed;
+      top: 28px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Lato', sans-serif;
+      font-weight: 100;
+      font-size: 10px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: rgba(30, 18, 40, 0.18);
+      z-index: 100;
+      pointer-events: none;
+      animation: fadeHint 7s ease forwards;
+    }
+
+    @keyframes fadeHint {
+      0%   { opacity: 0; }
+      15%  { opacity: 1; }
+      75%  { opacity: 1; }
+      100% { opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="canvas-container"></div>
+<div id="hint">move to distort · click to drift</div>
+
+<div id="poem">
+  <p>
+    Present in <span class="pink">time</span> but
+    <span class="gold">lost</span> in the mind
+  </p>
+  <span class="author">— Sahraysvf</span>
+</div>
+
+<script>
+const sketch = (p) => {
+
+  const ROWS       = 55;
+  const COLS       = 140;
+  let   noiseOff   = 0;
+  let   time       = 0;
+
+  // Drifting word particles
+  const WORDS = [
+    "present", "in", "time", "but", "lost", "in", "the", "mind",
+    "present", "time", "lost", "mind", "present", "lost"
+  ];
+  let wordParticles = [];
+
+  const cursorEl = document.getElementById('cursor');
+
+  // ── WORD PARTICLE ───────────────────────────────────────
+  class WordParticle {
+    constructor(x, y, word, fromClick) {
+      this.x      = x;
+      this.y      = y;
+      this.word   = word;
+      this.life   = 1.0;
+      this.decay  = fromClick ? p.random(0.003, 0.007) : p.random(0.004, 0.009);
+      this.vx     = p.random(-0.3, 0.3);
+      this.vy     = p.random(-0.5, -0.1);
+      this.size   = fromClick ? p.random(20, 32) : p.random(16, 26);
+      this.pink   = p.random() > 0.5;
+      this.angle  = p.random(-0.3, 0.3);
+      this.spin   = p.random(-0.003, 0.003);
+    }
+
+    update() {
+      // Words drift along the flow field
+      const nx   = p.noise(this.x * 0.003, this.y * 0.003, noiseOff) * p.TWO_PI * 2;
+      this.vx   += Math.cos(nx) * 0.04;
+      this.vy   += Math.sin(nx) * 0.04 - 0.015;
+      this.vx   *= 0.97;
+      this.vy   *= 0.97;
+      this.x    += this.vx;
+      this.y    += this.vy;
+      this.angle += this.spin;
+      this.life  -= this.decay;
+    }
+
+    draw() {
+      const a = p.map(this.life, 0, 1, 0, 1);
+      p.push();
+      p.translate(this.x, this.y);
+      p.rotate(this.angle);
+      p.textFont('Cormorant Garamond');
+      p.textStyle(p.ITALIC);
+      p.textSize(this.size);
+      p.textAlign(p.CENTER, p.CENTER);
+      p.noStroke();
+
+      if (this.pink) {
+        p.fill(210, 55, 145, 220 * a);
+      } else {
+        p.fill(190, 140, 40, 200 * a);
+      }
+      p.text(this.word, 0, 0);
+      p.pop();
+    }
+
+    isDead() {
+      return this.life <= 0 || this.x < -100 || this.x > p.width + 100
+                             || this.y < -100 || this.y > p.height + 100;
+    }
+  }
+
+  // ── SETUP ───────────────────────────────────────────────
+  p.setup = () => {
+    const cnv = p.createCanvas(p.windowWidth, p.windowHeight);
+    cnv.parent('canvas-container');
+    p.noiseDetail(3, 0.5);
+
+    // Seed initial words
+    for (let i = 0; i < 18; i++) {
+      spawnWord(
+        p.random(p.width  * 0.05, p.width  * 0.95),
+        p.random(p.height * 0.1,  p.height * 0.85),
+        false
+      );
+    }
+  };
+
+  function spawnWord(x, y, fromClick) {
+    const w = p.random(WORDS);
+    wordParticles.push(new WordParticle(x, y, w, fromClick));
+  }
+
+  // ── DRAW ────────────────────────────────────────────────
+  p.draw = () => {
+    time     += 0.008;
+    noiseOff += 0.004;
+
+    // Warm cream background
+    p.background(250, 246, 241);
+
+    // ── FLOWING LINES ─────────────────────────────────────
+    const stepX = p.width  / COLS;
+    const stepY = p.height / ROWS;
+
+    // Mouse influence
+    const mxN = p.mouseX / p.width;
+    const myN = p.mouseY / p.height;
+
+    for (let row = 0; row < ROWS; row++) {
+      const y = (row / ROWS) * p.height;
+      const yN = row / ROWS;
+
+      p.beginShape();
+      p.noFill();
+
+      for (let col = 0; col <= COLS; col++) {
+        const x  = col * stepX;
+        const xN = col / COLS;
+
+        // Base noise wave
+        const n1 = p.noise(xN * 2.2, yN * 1.8, noiseOff);
+        const n2 = p.noise(xN * 3.5 + 10, yN * 2.4 + 5, noiseOff * 0.7);
+
+        // Mouse distortion — ripple outward from cursor
+        const dx   = xN - mxN;
+        const dy   = yN - myN;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const mouseInfluence = Math.max(0, 1 - dist / 0.35) * 18;
+        const mouseWave = Math.sin(dist * 18 - time * 3) * mouseInfluence;
+
+        const waveAmp = p.height / (ROWS * 1.2);
+        const offsetY = (n1 - 0.5) * waveAmp * 2.2
+                      + (n2 - 0.5) * waveAmp * 0.6
+                      + mouseWave;
+
+        // Line color — mostly dark, with soft pink tint on some rows
+        const pinkRow = p.noise(yN * 4.5, noiseOff * 0.3) > 0.62;
+        if (pinkRow) {
+          const pinkA = p.map(p.noise(xN * 3, yN * 2, noiseOff), 0, 1, 15, 55);
+          p.stroke(210, 55, 145, pinkA);
+          p.strokeWeight(0.7);
+        } else {
+          const darkA = p.map(p.noise(xN * 2, yN * 1.5, noiseOff * 0.5), 0, 1, 12, 50);
+          p.stroke(30, 18, 40, darkA);
+          p.strokeWeight(0.55);
+        }
+
+        p.curveVertex(x, y + offsetY);
+      }
+      p.endShape();
+    }
+
+    // ── WORDS ─────────────────────────────────────────────
+    wordParticles = wordParticles.filter(w => !w.isDead());
+
+    for (const wp of wordParticles) {
+      wp.update();
+      wp.draw();
+    }
+
+    // Ambient word spawn
+    if (p.frameCount % 50 === 0 && wordParticles.length < 45) {
+      spawnWord(
+        p.random(p.width  * 0.05, p.width  * 0.95),
+        p.random(p.height * 0.2,  p.height * 0.9),
+        false
+      );
+    }
+
+    // Cursor trail words
+    if (p.frameCount % 28 === 0 && wordParticles.length < 45) {
+      spawnWord(
+        p.mouseX + p.random(-40, 40),
+        p.mouseY + p.random(-40, 40),
+        false
+      );
+    }
+
+    // Update cursor
+    cursorEl.style.left = p.mouseX + 'px';
+    cursorEl.style.top  = p.mouseY + 'px';
+  };
+
+  // ── CLICK ────────────────────────────────────────────────
+  p.mousePressed = () => {
+    const burst = Math.floor(p.random(5, 9));
+    for (let i = 0; i < burst; i++) {
+      spawnWord(
+        p.mouseX + p.random(-50, 50),
+        p.mouseY + p.random(-50, 50),
+        true
+      );
+    }
+  };
+
+  p.windowResized = () => {
+    p.resizeCanvas(p.windowWidth, p.windowHeight);
+  };
+};
+
+new p5(sketch);
+</script>
+</body>
+</html>
